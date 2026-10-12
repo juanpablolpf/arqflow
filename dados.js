@@ -2,15 +2,15 @@
 const HOJE = new Date("2026-10-12T12:00:00");
 const HOJE_ISO = "2026-10-12";
 
-const EMPRESA = { nome: "Prado Arquitetura", sigla: "PA", cor: "#1b1f22" };
+const EMPRESA = { nome: "Prado Arquitetura", sigla: "PA", cor: "#3b2f27" };
 const USUARIO = { nome: "Lúcia Prado", cargo: "Arquiteta" };
 
 const CORES_MARCA = [
-  { nome: "Grafite", valor: "#1b1f22" },
-  { nome: "Verde", valor: "#2d5a4c" },
-  { nome: "Petróleo", valor: "#1f4e5f" },
-  { nome: "Vinho", valor: "#6b2737" },
-  { nome: "Bronze", valor: "#7a5a2e" }
+  { nome: "Café", valor: "#3b2f27" },
+  { nome: "Oliva", valor: "#5b6a45" },
+  { nome: "Carvalho", valor: "#8a6240" },
+  { nome: "Ardósia", valor: "#44505a" },
+  { nome: "Vinho", valor: "#6b2737" }
 ];
 
 const MODELOS_ETAPAS = {

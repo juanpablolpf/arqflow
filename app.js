@@ -121,6 +121,17 @@ function linkCliente(obra) {
   return `arqflow.com.br/o/${obra.token}`;
 }
 
+function saudacaoCliente(obra) {
+  const partes = obra.cliente.split(" ");
+  return obra.cliente.includes(" e ") ? partes.slice(0, -1).join(" ") : partes[0];
+}
+
+function saudacaoHora() {
+  const hora = HOJE.getHours();
+  if (hora < 12) return "Bom dia";
+  return hora < 18 ? "Boa tarde" : "Boa noite";
+}
+
 function textoFalta(obra) {
   const pct = percentual(obra.etapas);
   if (pct === 100) return `Obra entregue em ${mesAno(obra.previsao)}.`;
@@ -261,7 +272,7 @@ function telaInicio() {
     .sort((a, b) => b.post.data.localeCompare(a.post.data)).slice(0, 4);
 
   casca("inicio", `
-    ${cabecalho("Início")}
+    ${cabecalho(`${saudacaoHora()}, ${esc(USUARIO.nome.split(" ")[0])}`)}
     <p class="resumo-dia">${obrasAtivas().length} obras em andamento. ${pendencias.length ? `${pendencias.length} ${pendencias.length === 1 ? "coisa precisa" : "coisas precisam"} de você.` : "Nada pendente por agora."}</p>
 
     <div class="inicio-grade">
@@ -1159,6 +1170,8 @@ function telaCliente(obra) {
       </nav>
       <main class="cliente">
         <section id="resumo">
+          <p class="saudacao">Olá, ${esc(saudacaoCliente(obra))}</p>
+          <p class="saudacao-texto">Esta é a página da sua obra. Cada etapa, foto e novidade aparece aqui.</p>
           ${paraAprovar.map(({ etapa, i }) => `
             <div class="aprovar">
               <p><strong>A etapa ${esc(etapa.nome)} foi concluída.</strong> Confira as fotos e aprove para a obra seguir.</p>
@@ -1176,6 +1189,15 @@ function telaCliente(obra) {
           </div>
           ${barra(pct)}
           ${ultima ? `<p class="cliente-ultima">Última atualização ${quando(ultima.data)}, em ${esc(obra.etapas[ultima.etapa].nome)}.</p>` : ""}
+          <div class="responsavel">
+            <span class="avatar avatar-grande">${iniciais(USUARIO.nome)}</span>
+            <div class="responsavel-texto">
+              <strong>${esc(USUARIO.nome)}</strong>
+              <span>${USUARIO.cargo === "Arquiteta" ? "Sua arquiteta" : "Responsável"} nesta obra</span>
+            </div>
+            <a class="botao botao-secundario botao-pequeno" target="_blank" rel="noopener"
+              href="https://wa.me/?text=${encodeURIComponent(`Oi, ${USUARIO.nome.split(" ")[0]}! Tenho uma dúvida sobre a obra ${obra.nome}.`)}">Falar com ${esc(USUARIO.nome.split(" ")[0])}</a>
+          </div>
         </section>
 
         <section id="etapas" class="cliente-secao" aria-labelledby="t-andamento">
