@@ -1,4 +1,4 @@
-import { urlFoto } from "./conexao.js";
+import { supabase, urlFoto } from "./conexao.js";
 
 const visor = document.getElementById("visor");
 const aviso = document.getElementById("aviso");
@@ -96,7 +96,7 @@ export function feed(atualizacoes, etapas, modo) {
             ${f === 2 && a.fotos.length > 3 ? `<span class="foto-mais">+${a.fotos.length - 3}</span>` : ""}
           </button>`).join("")}
       </div>
-      <ul class="comentarios">${a.comentarios.map(comentarioHtml).join("")}</ul>
+      <ul class="comentarios" data-post="${i}">${a.comentarios.map(comentarioHtml).join("")}</ul>
       <form class="comentar" data-post="${i}">
         <label class="visualmente-oculto" for="comentar-${i}">${modo === "cliente" ? "Comentar" : "Responder"}</label>
         <input class="campo" id="comentar-${i}" required maxlength="1000" autocomplete="off"
@@ -109,7 +109,7 @@ export function feed(atualizacoes, etapas, modo) {
 
 function comentarioHtml(c) {
   return `
-    <li class="comentario ${c.do_cliente ? "do-cliente" : ""} ${c.do_cliente && c.lido === false ? "nao-lido" : ""}">
+    <li class="comentario ${c.do_cliente ? "do-cliente" : ""} ${c.do_cliente && c.lido === false ? "nao-lido" : ""}" data-comentario="${c.id}">
       <span class="comentario-autor">${esc(c.autor)}</span>
       <time datetime="${c.criado_em}">${quando(c.criado_em)}</time>
       <p>${esc(c.texto)}</p>
@@ -126,7 +126,7 @@ export function ligarComentarios(raiz, atualizacoes, enviar) {
     botao.disabled = true;
     try {
       const comentario = await enviar(atualizacoes[form.dataset.post], campo.value.trim());
-      form.previousElementSibling.insertAdjacentHTML("beforeend", comentarioHtml(comentario));
+      mostrarComentario(raiz, form.dataset.post, comentario);
       campo.value = "";
     } finally {
       botao.disabled = false;
@@ -168,4 +168,22 @@ function abrirVisor(fotos, inicio) {
   };
   desenhar();
   visor.showModal();
+}
+
+// A mensagem enviada por esta tela chega duas vezes: na resposta do envio e pelo canal.
+function mostrarComentario(raiz, post, comentario) {
+  if (raiz.querySelector(`[data-comentario="${comentario.id}"]`)) return false;
+  raiz.querySelector(`.comentarios[data-post="${post}"]`).insertAdjacentHTML("beforeend", comentarioHtml(comentario));
+  return true;
+}
+
+export function ouvirComentarios(token, raiz, atualizacoes, aoReceber) {
+  return supabase.channel(`obra-${token}`)
+    .on("broadcast", { event: "comentario" }, ({ payload }) => {
+      const post = atualizacoes.findIndex(a => a.id === payload.atualizacao_id);
+      // Atualização postada depois que a tela abriu: ainda não tem onde mostrar.
+      if (post === -1) return;
+      if (mostrarComentario(raiz, post, payload)) aoReceber(payload);
+    })
+    .subscribe();
 }

@@ -1,5 +1,5 @@
 import { supabase, urlFoto } from "./conexao.js";
-import { ICONES, esc, exigir, iniciais, percentual, estadoEtapa, barra, quando, textoFalta, mostrarAviso, feed, ligarFotos, ligarComentarios } from "./comum.js";
+import { ICONES, esc, exigir, iniciais, percentual, estadoEtapa, barra, quando, textoFalta, mostrarAviso, feed, ligarFotos, ligarComentarios, ouvirComentarios } from "./comum.js";
 
 const app = document.getElementById("app");
 const janela = document.getElementById("janela");
@@ -30,6 +30,7 @@ const LADO_MAXIMO_FOTO = 1600;
 
 let usuario = null;
 let perfil = null;
+let canalObra = null;
 
 function ir(destino) {
   if (location.hash === destino) rotear();
@@ -338,6 +339,11 @@ async function telaObra(obra) {
       .insert({ atualizacao_id: atualizacao.id, do_cliente: false, autor: perfil.nome, texto, lido: true })
       .select().single()
   ));
+  canalObra = ouvirComentarios(obra.token_cliente, app, obra.atualizacoes, async comentario => {
+    if (!comentario.do_cliente) return;
+    mostrarAviso(`Mensagem nova de ${comentario.autor}`);
+    exigir(await supabase.from("comentarios").update({ lido: true }).eq("id", comentario.id));
+  });
   if (novas.length) {
     exigir(await supabase.from("comentarios").update({ lido: true }).in("id", novas.map(c => c.id)));
   }
@@ -596,6 +602,10 @@ function telaEditar(obra) {
 
 async function rotear() {
   window.scrollTo(0, 0);
+  if (canalObra) {
+    supabase.removeChannel(canalObra);
+    canalObra = null;
+  }
   const { data: { session } } = await supabase.auth.getSession();
   usuario = session?.user ?? null;
   if (!usuario) return telaEntrar();

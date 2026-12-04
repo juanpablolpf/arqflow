@@ -1,5 +1,5 @@
 import { supabase, urlFoto } from "./conexao.js";
-import { esc, exigir, iniciais, percentual, estadoEtapa, barra, quando, textoFalta, mostrarAviso, feed, ligarFotos, ligarComentarios } from "./comum.js";
+import { esc, exigir, iniciais, percentual, estadoEtapa, barra, quando, textoFalta, mostrarAviso, feed, ligarFotos, ligarComentarios, ouvirComentarios } from "./comum.js";
 
 const app = document.getElementById("app");
 const FORMATO_TOKEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -90,6 +90,7 @@ function telaCliente(obra) {
     mostrarAviso(`Mensagem enviada. ${primeiroNome} responde por aqui.`);
     return comentario;
   });
+  ouvirComentarios(token, app, obra.atualizacoes, comentario => mostrarAviso(`${comentario.autor} respondeu`));
 }
 
 const token = new URLSearchParams(location.search).get("t") ?? "";
