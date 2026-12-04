@@ -117,6 +117,13 @@ function telaPerfil() {
         <p class="dica-campo">Com o número, o cliente ganha um botão para falar com você.</p>
         <div class="acoes"><button class="botao botao-principal">Salvar</button></div>
       </form>
+      <form id="form-senha" class="secao-senha">
+        <h2 class="subtitulo">Trocar senha</h2>
+        <label class="campo-rotulo" for="p-senha">Nova senha</label>
+        <input class="campo" id="p-senha" name="senha" type="password" autocomplete="new-password" minlength="8" required>
+        <p class="dica-campo">Pelo menos 8 caracteres.</p>
+        <div class="acoes"><button class="botao botao-secundario">Trocar senha</button></div>
+      </form>
       ${primeiraVez ? "" : `<button class="link-discreto" id="sair">Sair da conta</button>`}
     </div>`;
 
@@ -137,6 +144,16 @@ function telaPerfil() {
     });
     mostrarAviso("Dados salvos");
     ir("#/obras");
+  });
+
+  const formSenha = document.getElementById("form-senha");
+  formSenha.addEventListener("submit", async e => {
+    e.preventDefault();
+    await ocupar(formSenha.querySelector("button"), async () => {
+      exigir(await supabase.auth.updateUser({ password: formSenha.senha.value }));
+    });
+    formSenha.reset();
+    mostrarAviso("Senha trocada");
   });
 
   document.getElementById("sair")?.addEventListener("click", async () => {

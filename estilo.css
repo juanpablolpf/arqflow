@@ -143,6 +143,8 @@ a { color: inherit; }
 .texto-apoio { margin: 8px 0 8px; color: var(--texto-2); max-width: 52ch; }
 .erro { min-height: 1.5em; margin: 12px 0; color: var(--alerta); font-size: 0.92rem; }
 
+.secao-senha { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--linha); }
+
 .entrar { max-width: 380px; margin: 0 auto; padding: 48px 20px; }
 .entrar .titulo { margin: 40px 0 8px; }
 
