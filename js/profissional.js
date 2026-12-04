@@ -1,5 +1,5 @@
 import { supabase, urlFoto } from "./conexao.js";
-import { ICONES, esc, exigir, iniciais, percentual, estadoEtapa, barra, quando, textoFalta, mostrarAviso, feed, ligarFotos } from "./comum.js";
+import { ICONES, esc, exigir, iniciais, percentual, estadoEtapa, barra, quando, textoFalta, mostrarAviso, feed, ligarFotos, ligarComentarios } from "./comum.js";
 
 const app = document.getElementById("app");
 const janela = document.getElementById("janela");
@@ -59,12 +59,15 @@ function casca(conteudo) {
 function ordenar(obra) {
   obra.etapas.sort((a, b) => a.ordem - b.ordem);
   obra.atualizacoes.sort((a, b) => b.criada_em.localeCompare(a.criada_em));
-  obra.atualizacoes.forEach(a => a.fotos.sort((x, y) => x.ordem - y.ordem));
+  obra.atualizacoes.forEach(a => {
+    a.fotos.sort((x, y) => x.ordem - y.ordem);
+    a.comentarios.sort((x, y) => x.criado_em.localeCompare(y.criado_em));
+  });
   return obra;
 }
 
 async function carregarObra(id) {
-  const obra = exigir(await supabase.from("obras").select("*, etapas(*), atualizacoes(*, fotos(*))").eq("id", id).maybeSingle());
+  const obra = exigir(await supabase.from("obras").select("*, etapas(*), atualizacoes(*, fotos(*), comentarios(*))").eq("id", id).maybeSingle());
   return obra && ordenar(obra);
 }
 
@@ -165,7 +168,7 @@ function telaPerfil() {
 
 async function telaObras() {
   const obras = exigir(await supabase.from("obras")
-    .select("id, nome, cliente_nome, etapas(ordem, peso, progresso), atualizacoes(criada_em, fotos(caminho, ordem))")
+    .select("id, nome, cliente_nome, etapas(ordem, peso, progresso), atualizacoes(criada_em, fotos(caminho, ordem), comentarios(do_cliente, lido, criado_em))")
     .order("criada_em", { ascending: false })).map(ordenar);
 
   casca(`
@@ -178,9 +181,18 @@ async function telaObras() {
       : `<p class="vazio">Nenhuma obra ainda. Cadastre a primeira para montar as etapas e começar a postar fotos.</p>`}`);
 }
 
+function naoLidos(obra) {
+  return obra.atualizacoes.flatMap(a => a.comentarios).filter(c => c.do_cliente && !c.lido);
+}
+
+function textoMensagens(qtd) {
+  return qtd === 1 ? "1 mensagem nova do cliente" : `${qtd} mensagens novas do cliente`;
+}
+
 function linhaObra(obra) {
   const pct = percentual(obra.etapas);
   const ultima = obra.atualizacoes[0];
+  const novas = naoLidos(obra).length;
   return `
     <li>
       <a class="obra-linha" href="#/obra/${obra.id}">
@@ -190,6 +202,7 @@ function linhaObra(obra) {
         <span class="obra-info">
           <span class="obra-nome">${esc(obra.nome)}</span>
           <span class="obra-cliente">${esc(obra.cliente_nome)}</span>
+          ${novas ? `<span class="mensagens-novas">${textoMensagens(novas)}</span>` : ""}
         </span>
         <span class="obra-avanco">
           <span class="obra-pct">${pct}%</span>
@@ -273,8 +286,9 @@ function linkCliente(obra) {
   return new URL(`cliente.html?t=${obra.token_cliente}`, location.href).href;
 }
 
-function telaObra(obra) {
+async function telaObra(obra) {
   const pct = percentual(obra.etapas);
+  const novas = naoLidos(obra);
 
   casca(`
     <a href="#/obras" class="voltar">${ICONES.voltar}Obras</a>
@@ -294,6 +308,7 @@ function telaObra(obra) {
         <a class="link-discreto" href="${linkCliente(obra)}" target="_blank" rel="noopener">Ver como o cliente vê</a>
         <a class="link-discreto" href="#/obra/${obra.id}/editar">Editar obra e etapas</a>
       </p>
+      ${novas.length ? `<p class="aviso-mensagens">${textoMensagens(novas.length)}. Estão destacadas nas atualizações abaixo.</p>` : ""}
     </div>
 
     <div class="obra-colunas">
@@ -318,6 +333,14 @@ function telaObra(obra) {
 
   document.getElementById("enviar-link").addEventListener("click", () => abrirEnviarLink(obra));
   ligarFotos(app, obra.atualizacoes);
+  ligarComentarios(app, obra.atualizacoes, async (atualizacao, texto) => exigir(
+    await supabase.from("comentarios")
+      .insert({ atualizacao_id: atualizacao.id, do_cliente: false, autor: perfil.nome, texto, lido: true })
+      .select().single()
+  ));
+  if (novas.length) {
+    exigir(await supabase.from("comentarios").update({ lido: true }).in("id", novas.map(c => c.id)));
+  }
 
   app.querySelectorAll("[data-apagar]").forEach(botao => botao.addEventListener("click", async () => {
     const atualizacao = obra.atualizacoes[botao.dataset.apagar];
@@ -587,7 +610,7 @@ async function rotear() {
     if (!obra) return ir("#/obras");
     if (acao === "postar") telaPostar(obra);
     else if (acao === "editar") telaEditar(obra);
-    else telaObra(obra);
+    else await telaObra(obra);
   } else {
     await telaObras();
   }

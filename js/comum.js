@@ -96,8 +96,42 @@ export function feed(atualizacoes, etapas, modo) {
             ${f === 2 && a.fotos.length > 3 ? `<span class="foto-mais">+${a.fotos.length - 3}</span>` : ""}
           </button>`).join("")}
       </div>
+      <ul class="comentarios">${a.comentarios.map(comentarioHtml).join("")}</ul>
+      <form class="comentar" data-post="${i}">
+        <label class="visualmente-oculto" for="comentar-${i}">${modo === "cliente" ? "Comentar" : "Responder"}</label>
+        <input class="campo" id="comentar-${i}" required maxlength="1000" autocomplete="off"
+          placeholder="${modo === "cliente" ? "Pergunte ou comente sobre esta etapa" : "Responder ao cliente"}">
+        <button class="botao botao-secundario botao-pequeno">Enviar</button>
+      </form>
       ${modo === "profissional" ? `<button class="link-discreto" data-apagar="${i}">Apagar atualização</button>` : ""}
     </li>`).join("")}</ol>`;
+}
+
+function comentarioHtml(c) {
+  return `
+    <li class="comentario ${c.do_cliente ? "do-cliente" : ""} ${c.do_cliente && c.lido === false ? "nao-lido" : ""}">
+      <span class="comentario-autor">${esc(c.autor)}</span>
+      <time datetime="${c.criado_em}">${quando(c.criado_em)}</time>
+      <p>${esc(c.texto)}</p>
+    </li>`;
+}
+
+// Quem envia muda entre as páginas (o cliente pelo token, o profissional logado);
+// enviar recebe a atualização e o texto e devolve o comentário salvo.
+export function ligarComentarios(raiz, atualizacoes, enviar) {
+  raiz.querySelectorAll(".comentar").forEach(form => form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const campo = form.querySelector("input");
+    const botao = form.querySelector("button");
+    botao.disabled = true;
+    try {
+      const comentario = await enviar(atualizacoes[form.dataset.post], campo.value.trim());
+      form.previousElementSibling.insertAdjacentHTML("beforeend", comentarioHtml(comentario));
+      campo.value = "";
+    } finally {
+      botao.disabled = false;
+    }
+  }));
 }
 
 export function ligarFotos(raiz, atualizacoes) {

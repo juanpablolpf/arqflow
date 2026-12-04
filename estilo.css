@@ -238,6 +238,21 @@ a { color: inherit; }
   font-size: 1.3rem; font-weight: 600;
 }
 
+.comentarios { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.comentarios:empty { display: none; }
+.comentario { padding: 10px 12px; border-radius: 14px; background: var(--fundo); max-width: 52ch; }
+.comentario.do-cliente { background: var(--oliva-clara); }
+.comentario.nao-lido { box-shadow: inset 3px 0 0 var(--carvalho); }
+.comentario-autor { font-weight: 600; font-size: 0.88rem; }
+.comentario time { margin-left: 8px; color: var(--texto-3); font-size: 0.8rem; }
+.comentario p { margin: 2px 0 0; font-size: 0.94rem; overflow-wrap: anywhere; }
+.comentar { display: flex; gap: 8px; margin-top: 10px; max-width: 52ch; }
+.comentar .campo { padding: 8px 12px; font-size: 0.92rem; }
+.comentar .botao { flex: none; }
+
+.mensagens-novas { color: var(--carvalho); font-size: 0.88rem; font-weight: 600; }
+.aviso-mensagens { margin: 20px 0 0; padding: 12px 16px; border-radius: 14px; background: var(--superficie); box-shadow: inset 3px 0 0 var(--carvalho); }
+
 dialog { border: 0; padding: 0; color: var(--tinta); }
 
 #janela {

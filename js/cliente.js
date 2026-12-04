@@ -1,5 +1,5 @@
 import { supabase, urlFoto } from "./conexao.js";
-import { esc, exigir, iniciais, percentual, estadoEtapa, barra, quando, textoFalta, feed, ligarFotos } from "./comum.js";
+import { esc, exigir, iniciais, percentual, estadoEtapa, barra, quando, textoFalta, mostrarAviso, feed, ligarFotos, ligarComentarios } from "./comum.js";
 
 const app = document.getElementById("app");
 const FORMATO_TOKEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -85,6 +85,11 @@ function telaCliente(obra) {
     </main>`;
 
   ligarFotos(app, obra.atualizacoes);
+  ligarComentarios(app, obra.atualizacoes, async (atualizacao, mensagem) => {
+    const comentario = exigir(await supabase.rpc("comentar_como_cliente", { token_obra: token, atualizacao: atualizacao.id, mensagem }));
+    mostrarAviso(`Mensagem enviada. ${primeiroNome} responde por aqui.`);
+    return comentario;
+  });
 }
 
 const token = new URLSearchParams(location.search).get("t") ?? "";
