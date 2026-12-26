@@ -608,6 +608,7 @@ function telaEditar(obra) {
         </fieldset>
         <div class="acoes"><button class="botao botao-principal">Salvar</button></div>
       </form>
+      <button class="link-discreto" id="apagar-obra">Apagar obra</button>
     </div>`);
 
   const lista = document.getElementById("editor-etapas");
@@ -655,6 +656,18 @@ function telaEditar(obra) {
     });
     mostrarAviso("Obra salva");
     ir(`#/obra/${obra.id}`);
+  });
+
+  document.getElementById("apagar-obra").addEventListener("click", async e => {
+    if (!confirm(`Apagar a obra "${obra.nome}"? Etapas, fotos e mensagens somem de vez, e o link do cliente para de funcionar.`)) return;
+    const caminhos = obra.atualizacoes.flatMap(a => a.fotos).map(f => f.caminho);
+    await ocupar(e.currentTarget, async () => {
+      // As fotos vão antes: a regra do armazenamento só deixa apagar enquanto a obra existe.
+      if (caminhos.length) exigir(await supabase.storage.from("fotos").remove(caminhos));
+      exigir(await supabase.from("obras").delete().eq("id", obra.id));
+    });
+    mostrarAviso("Obra apagada");
+    ir("#/obras");
   });
 
   desenhar();
