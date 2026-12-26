@@ -1,4 +1,4 @@
-import { supabase, urlFoto } from "./conexao.js";
+import { supabase, urlFoto, veioRedefinirSenha, linkRecusado } from "./conexao.js";
 import { ICONES, esc, exigir, iniciais, percentual, estadoEtapa, barra, quando, textoFalta, mostrarAviso, feed, ligarFotos, ligarComentarios, ouvirComentarios } from "./comum.js";
 
 const app = document.getElementById("app");
@@ -31,6 +31,7 @@ const LADO_MAXIMO_FOTO = 1600;
 let usuario = null;
 let perfil = null;
 let canalObra = null;
+let redefinindoSenha = veioRedefinirSenha;
 
 function ir(destino) {
   if (location.hash === destino) rotear();
@@ -72,6 +73,22 @@ async function carregarObra(id) {
   return obra && ordenar(obra);
 }
 
+const CAMPO_NOVA_SENHA = `
+        <label class="campo-rotulo" for="nova-senha">Nova senha</label>
+        <input class="campo" id="nova-senha" name="senha" type="password" autocomplete="new-password" minlength="8" required>
+        <p class="dica-campo">Pelo menos 8 caracteres.</p>`;
+
+function ligarTrocaSenha(form, aoTrocar) {
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    await ocupar(form.querySelector("button"), async () => {
+      exigir(await supabase.auth.updateUser({ password: form.senha.value }));
+    });
+    mostrarAviso("Senha trocada");
+    aoTrocar();
+  });
+}
+
 function telaEntrar() {
   app.innerHTML = `
     <main class="entrar">
@@ -85,6 +102,7 @@ function telaEntrar() {
         <p class="erro" id="erro-entrar" role="alert"></p>
         <button class="botao botao-principal botao-largo">Entrar</button>
       </form>
+      <a class="link-discreto" href="#/senha">Esqueci minha senha</a>
     </main>`;
 
   const form = document.getElementById("form-entrar");
@@ -100,6 +118,58 @@ function telaEntrar() {
       }
       rotear();
     });
+  });
+}
+
+function telaPedirLink() {
+  app.innerHTML = `
+    <main class="entrar">
+      <p class="marca">arqflow</p>
+      <h1 class="titulo">Redefinir senha</h1>
+      <p class="texto-apoio">${linkRecusado
+        ? "Esse link expirou ou já foi usado. Peça outro com o e-mail da sua conta."
+        : "Informe o e-mail da sua conta para receber um link e criar outra senha."}</p>
+      <form id="form-link">
+        <label class="campo-rotulo" for="l-email">E-mail</label>
+        <input class="campo" id="l-email" name="email" type="email" autocomplete="email" required>
+        <p class="erro" id="erro-link" role="alert"></p>
+        <button class="botao botao-principal botao-largo">Enviar link</button>
+      </form>
+      <a class="link-discreto" href="#/entrar">Voltar para entrar</a>
+    </main>`;
+
+  const form = document.getElementById("form-link");
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const email = form.email.value;
+    await ocupar(form.querySelector("button"), async () => {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+      if (error) {
+        document.getElementById("erro-link").textContent = error.code === "over_email_send_rate_limit"
+          ? "Muitos pedidos seguidos. Espere um pouco e tente de novo."
+          : `O link não foi enviado: ${error.message}`;
+        return;
+      }
+      // O Supabase não informa se o e-mail tem conta, por isso o "se".
+      form.previousElementSibling.remove();
+      form.outerHTML = `<p class="texto-apoio" role="status">Se ${esc(email)} tiver uma conta, o link chega em alguns minutos. Confira também o spam.</p>`;
+    });
+  });
+}
+
+function telaNovaSenha() {
+  app.innerHTML = `
+    <main class="entrar">
+      <p class="marca">arqflow</p>
+      <h1 class="titulo">Criar nova senha</h1>
+      <form id="form-nova-senha">${CAMPO_NOVA_SENHA}
+        <div class="acoes"><button class="botao botao-principal botao-largo">Salvar senha</button></div>
+      </form>
+    </main>`;
+
+  ligarTrocaSenha(document.getElementById("form-nova-senha"), () => {
+    redefinindoSenha = false;
+    ir("#/obras");
   });
 }
 
@@ -122,10 +192,7 @@ function telaPerfil() {
         <div class="acoes"><button class="botao botao-principal">Salvar</button></div>
       </form>
       <form id="form-senha" class="secao-senha">
-        <h2 class="subtitulo">Trocar senha</h2>
-        <label class="campo-rotulo" for="p-senha">Nova senha</label>
-        <input class="campo" id="p-senha" name="senha" type="password" autocomplete="new-password" minlength="8" required>
-        <p class="dica-campo">Pelo menos 8 caracteres.</p>
+        <h2 class="subtitulo">Trocar senha</h2>${CAMPO_NOVA_SENHA}
         <div class="acoes"><button class="botao botao-secundario">Trocar senha</button></div>
       </form>
       ${primeiraVez ? "" : `<button class="link-discreto" id="sair">Sair da conta</button>`}
@@ -151,14 +218,7 @@ function telaPerfil() {
   });
 
   const formSenha = document.getElementById("form-senha");
-  formSenha.addEventListener("submit", async e => {
-    e.preventDefault();
-    await ocupar(formSenha.querySelector("button"), async () => {
-      exigir(await supabase.auth.updateUser({ password: formSenha.senha.value }));
-    });
-    formSenha.reset();
-    mostrarAviso("Senha trocada");
-  });
+  ligarTrocaSenha(formSenha, () => formSenha.reset());
 
   document.getElementById("sair")?.addEventListener("click", async () => {
     await supabase.auth.signOut();
@@ -608,7 +668,8 @@ async function rotear() {
   }
   const { data: { session } } = await supabase.auth.getSession();
   usuario = session?.user ?? null;
-  if (!usuario) return telaEntrar();
+  if (!usuario) return location.hash === "#/senha" ? telaPedirLink() : telaEntrar();
+  if (redefinindoSenha) return telaNovaSenha();
 
   perfil ??= exigir(await supabase.from("perfis").select().eq("id", usuario.id).maybeSingle());
   const [, tela, id, acao] = location.hash.replace(/^#/, "").split("/");
@@ -626,5 +687,6 @@ async function rotear() {
   }
 }
 
+if (linkRecusado) history.replaceState(null, "", "#/senha");
 window.addEventListener("hashchange", rotear);
 rotear();
