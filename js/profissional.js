@@ -446,6 +446,25 @@ function abrirEnviarLink(obra) {
   janela.showModal();
 }
 
+function abrirAvisarCliente(obra, etapa, pct) {
+  const mensagem = `Oi, ${obra.cliente_nome.split(" ")[0]}! Tem foto nova da obra ${obra.nome}, na etapa ${etapa.nome}. A obra está ${pct}% concluída. Veja aqui: ${linkCliente(obra)}`;
+  janela.innerHTML = `
+    <div class="janela-corpo">
+      <div class="janela-cabeca">
+        <h2 class="subtitulo">Atualização publicada</h2>
+        <button type="button" class="botao-icone" id="fechar-janela" aria-label="Fechar">${ICONES.fechar}</button>
+      </div>
+      <p class="janela-texto">${esc(obra.cliente_nome)} já pode ver, mas não recebe aviso automático. Mande uma mensagem com o link da obra.</p>
+      <div class="acoes">
+        <a class="botao botao-principal" id="avisar-cliente" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(mensagem)}">Avisar cliente pelo WhatsApp</a>
+        <button type="button" class="botao botao-secundario" id="avisar-depois">Agora não</button>
+      </div>
+    </div>`;
+  ["fechar-janela", "avisar-cliente", "avisar-depois"].forEach(id =>
+    document.getElementById(id).addEventListener("click", () => janela.close()));
+  janela.showModal();
+}
+
 async function reduzirFoto(arquivo) {
   const imagem = await createImageBitmap(arquivo, { imageOrientation: "from-image" });
   const escala = Math.min(1, LADO_MAXIMO_FOTO / Math.max(imagem.width, imagem.height));
@@ -584,8 +603,9 @@ function telaPostar(obra) {
     }
 
     escolhidas.forEach(foto => URL.revokeObjectURL(foto.previa));
-    mostrarAviso("Atualização publicada. O cliente já pode ver.");
     ir(`#/obra/${obra.id}`);
+    const progresso = Number(campoProgresso.value);
+    abrirAvisarCliente(obra, etapa, percentual(obra.etapas.map(e => e === etapa ? { ...e, progresso } : e)));
   });
 
   escolherEtapa(inicial);
